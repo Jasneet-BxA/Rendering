@@ -1,5 +1,3 @@
-"use client";
-
 /*
 Assignment (Problem): This page was originally ISR (server-rendered with revalidate).
 - Intentionally converted to CSR so you can revert it back to ISR.
@@ -11,32 +9,28 @@ What to do:
 4) Keep `ConcertGrid` rendering the list.
 */
 
-import { useQuery } from "@tanstack/react-query";
-import { client } from "@/lib/client";
 import { ConcertGrid } from "@/components/concerts/ConcertGrid";
 
-export default function UpcomingShowsPage() {
+const revalidate = Number(process.env.NEXT_PUBLIC_ISR_REVALIDATE);
+
+export default async function UpcomingShowsPage() {
   const throttleMs = Number(process.env.NEXT_PUBLIC_THROTTLE ?? 0);
+  const apiUrl = process.env.NEXT_PUBLIC_API_URL;
 
-  const { data, isLoading, isError } = useQuery({
-    queryKey: ["concerts"],
-    queryFn: async () => {
-      const { data, error } = await client.GET("/api/concerts", {
-        params: { query: { throttle: throttleMs } },
-      });
-      if (error) throw error;
-      return data ?? [];
-    },
-    staleTime: 0,
-    refetchOnWindowFocus: false,
+  const res = await fetch(`${apiUrl}/api/concerts?throttle=${throttleMs}`,{
+    next: {revalidate},
   });
-
-  if (isError) return <main className="container mx-auto px-4 py-6">Failed to load shows</main>;
-
+  if(!res.ok){
+    return (
+      <main>Failed to load shows</main>
+    )
+  }
+  const concerts = await res.json();
   return (
     <main className="container mx-auto px-4 py-6 space-y-4">
       <h1 className="text-2xl font-bold">Upcoming Shows</h1>
-      {!data && isLoading ? <p>Loading...</p> : <ConcertGrid concerts={data ?? []} />}
-    </main>
+      <p>ISR Revalidate Time: {revalidate}</p>
+      <ConcertGrid concerts={concerts ?? []} />
+      </main>
   );
 }
